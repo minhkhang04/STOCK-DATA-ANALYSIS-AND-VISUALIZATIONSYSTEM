@@ -1,0 +1,167 @@
+{% extends "base.html" %}
+
+{% block title %}Biểu đồ 7 ngày: {{ symbol }}{% endblock %}
+
+{% block style %}
+  <style>
+    .chart-container {
+      position: relative;
+      height: 500px;
+      width: 100%;
+      background: #fff;
+      border-radius: 12px;
+      padding: 20px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+    }
+  </style>
+{% endblock %}
+
+{% block content %}
+<div class="container my-5">
+  <div class="text-center mb-4">
+    <h1 class="display-5 fw-bold">📈 Biểu đồ giá 7 ngày: {{ symbol }}</h1>
+    <p class="text-muted">Hiển thị giá và phần trăm thay đổi mỗi ngày</p>
+    <a href="{% url 'chart_view' symbol=symbol %}" class="btn btn-outline-secondary mt-2">Quay lại xem chi tiết</a>
+  </div>
+
+  <div class="chart-container">
+    <canvas id="stockChart7d"></canvas>
+  </div>
+</div>
+
+  <!-- Thư viện Chart.js và adapter thời gian -->
+  <script src="https://cdn.jsdelivr.net/npm/luxon@^3"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@^3"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-luxon@^1"></script>
+
+  <script>
+    const labels = {{ times|safe }};
+    const closes = {{ closes|safe }};
+    const opens = {{ opens|safe }};
+    const highs = {{ highs|safe }};
+    const lows = {{ lows|safe }};
+    const volumes = {{ volumes|safe }};
+    const percentChanges = {{ percent_changes|safe }};
+
+    // Tạo màu sắc động cho biểu đồ cột % thay đổi
+    const percentChangeColors = percentChanges.map(change => {
+        if (change === null || change === 0) return 'rgba(108, 117, 125, 0.5)'; // Màu xám cho không đổi/null
+        return change > 0 ? 'rgba(25, 135, 84, 0.6)' : 'rgba(220, 53, 69, 0.6)'; // Xanh lá / Đỏ
+    });
+
+    const ctx = document.getElementById('stockChart7d').getContext('2d');
+    new Chart(ctx, {
+      // Đổi loại biểu đồ chính thành 'bar' để hiển thị % thay đổi
+      // Các biểu đồ giá sẽ là loại 'line' và được đặt chồng lên
+      type: 'line', // Chuyển loại biểu đồ chính thành 'line' cho đồng nhất
+      data: {
+        labels: labels,
+        datasets: [
+          {
+            label: 'Giá đóng cửa (Close)',
+            data: closes,
+            borderColor: 'rgb(54, 162, 235)',
+            type: 'line', // Đảm bảo đây là biểu đồ đường
+            borderWidth: 3,
+            fill: true,
+            backgroundColor: 'rgba(54, 162, 235, 0.1)',
+            tension: 0.1,
+            yAxisID: 'y-axis-price', // Gán vào trục giá
+          },
+          {
+            label: 'Giá mở cửa (Open)',
+            data: opens,
+            borderColor: 'rgb(255, 99, 132)', // Màu đỏ
+            type: 'line', // Đảm bảo đây là biểu đồ đường
+            borderWidth: 2,
+            fill: false, // Không tô màu nền để tránh rối
+            tension: 0.1,
+            yAxisID: 'y-axis-price', // Gán vào trục giá
+          },
+          {
+            // --- THAY ĐỔI: Chuyển từ cột sang đường ---
+            type: 'line', // Loại biểu đồ đường
+            label: '% Thay đổi (ngày)',
+            data: percentChanges,
+            borderColor: 'rgb(255, 159, 64)', // Màu cam
+            backgroundColor: 'rgba(255, 159, 64, 0.2)',
+            borderWidth: 2,
+            borderDash: [5, 5], // Vẽ đường nét đứt để dễ phân biệt
+            yAxisID: 'y-axis-percent', // Gán vào trục % mới
+            fill: false,
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        interaction: {
+          mode: 'index',
+          intersect: false,
+        },
+        plugins: {
+          tooltip: {
+            enabled: true,
+            position: 'nearest',
+            callbacks: {
+              // Tùy chỉnh nội dung hiển thị trong footer của tooltip
+              footer: function(tooltipItems) {
+                const index = tooltipItems[0].dataIndex; // Lấy index chung
+                
+                const o = opens[index];
+                const h = highs[index];
+                const l = lows[index];
+                const v = volumes[index];
+
+                const formattedVolume = v ? v.toLocaleString('en-US') : 'N/A';
+                const pChange = percentChanges[index];
+                const pChangeString = pChange !== null ? `${pChange.toFixed(2)}%` : 'N/A';
+
+                // Trả về một mảng các chuỗi, mỗi chuỗi là một dòng trong footer
+                return [
+                  `Open:   ${o}`, 
+                  `High:   ${h}`, 
+                  `Low:    ${l}`, 
+                  `Volume: ${formattedVolume}`, `Change: ${pChangeString}`
+                ];
+              }
+            }
+          }
+        },
+        scales: {
+          x: {
+            type: 'time', // Sử dụng trục thời gian
+            time: {
+              unit: 'day', // Hiển thị theo đơn vị ngày
+              tooltipFormat: 'DD', // Định dạng tooltip: 26 Oct 2025
+              displayFormats: {
+                day: 'dd MMM'
+              }
+            },
+            title: { display: true, text: 'Ngày' }
+          },
+          'y-axis-price': { // Trục Y cho giá (bên trái)
+            type: 'linear',
+            position: 'left',
+            title: { display: true, text: 'Giá cổ phiếu (USD)' },
+          },
+          'y-axis-percent': { // Trục Y mới cho % (bên phải)
+            type: 'linear',
+            position: 'right',
+            title: { 
+              display: true, 
+              text: '% Thay đổi'
+            },
+            ticks: {
+              // Thêm ký tự '%' vào các nhãn trên trục
+              callback: function(value) { return value.toFixed(1) + '%'; }
+            },
+            // Không vẽ lưới cho trục này để tránh rối
+            grid: { drawOnChartArea: false } 
+          }
+        }
+      }
+    });
+  </script>
+
+{% endblock %}

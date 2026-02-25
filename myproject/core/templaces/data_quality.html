@@ -1,0 +1,298 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Data Quality Dashboard{% endblock %}
+
+{% block style %}
+<style>
+    .quality-card {
+        background: white;
+        border-radius: 12px;
+        padding: 24px;
+        box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        margin-bottom: 24px;
+    }
+    
+    .stat-box {
+        text-align: center;
+        padding: 20px;
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        border-radius: 10px;
+        color: white;
+        margin-bottom: 20px;
+    }
+    
+    .stat-box h3 {
+        margin: 0;
+        font-size: 2.5rem;
+        font-weight: bold;
+    }
+    
+    .stat-box p {
+        margin: 5px 0 0 0;
+        opacity: 0.9;
+    }
+    
+    .quality-badge {
+        padding: 5px 12px;
+        border-radius: 20px;
+        font-weight: bold;
+        font-size: 0.9rem;
+    }
+    
+    .quality-excellent {
+        background: #d1fae5;
+        color: #065f46;
+    }
+    
+    .quality-good {
+        background: #dbeafe;
+        color: #1e40af;
+    }
+    
+    .quality-fair {
+        background: #fef3c7;
+        color: #92400e;
+    }
+    
+    .quality-poor {
+        background: #fee2e2;
+        color: #991b1b;
+    }
+    
+    .progress-bar-custom {
+        height: 25px;
+        background: #e5e7eb;
+        border-radius: 10px;
+        overflow: hidden;
+    }
+    
+    .progress-fill {
+        height: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: white;
+        font-weight: bold;
+        transition: width 0.3s;
+    }
+    
+    .header-section {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+        padding: 30px;
+        border-radius: 12px;
+        margin-bottom: 30px;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <!-- Header -->
+    <div class="header-section">
+        <h1 class="display-4"><i class="bi bi-clipboard-data"></i> Bảng Điều Khiển Chất Lượng Dữ Liệu</h1>
+        <p class="lead mb-0">Giám sát tính đầy đủ, phát hiện bất thường và đảm bảo độ tin cậy của dữ liệu</p>
+        <div class="alert alert-light mt-3" style="background: rgba(255,255,255,0.2); border: none; color: white;">
+            <small><strong>💡 Mục đích:</strong> Dashboard này giúp kiểm tra "sức khỏe" của dữ liệu: có đủ records không? Có bị lỗi không? 
+            Có gaps (khoảng trống) trong dữ liệu không? Dùng để đảm bảo các phân tích và dự đoán được chính xác.</small>
+        </div>
+    </div>
+
+    <!-- Summary Stats -->
+    <div class="row mb-4">
+        <div class="col-md-3">
+            <div class="stat-box" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);">
+                <h3>{{ summary.total_symbols }}</h3>
+                <p>Tổng số mã CP</p>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="stat-box" style="background: linear-gradient(135deg, #10b981 0%, #059669 100%);">
+                <h3>{{ summary.total_records|floatformat:0 }}</h3>
+                <p>Tổng Records (7 ngày)</p>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="stat-box" style="background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);">
+                <h3>{{ summary.avg_completeness }}%</h3>
+                <p>Độ đầy đủ TB</p>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="stat-box" style="background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);">
+                <h3>{{ summary.total_missing }}</h3>
+                <p>Khoảng trống phát hiện</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Quality Table -->
+    <div class="quality-card">
+        <h4 class="mb-3"><i class="bi bi-table"></i> Chi Tiết Chất Lượng Dữ Liệu</h4>
+        <div class="alert alert-light">
+            <small><strong>📖 Cách đọc bảng:</strong><br>
+            - <strong>Records</strong>: Số bản ghi trong 7 ngày (mỗi 5 phút = 1 record, expected ~2016 records)<br>
+            - <strong>Cập nhật cuối</strong>: Thời điểm dữ liệu mới nhất được ghi vào database<br>
+            - <strong>Độ đầy đủ</strong>: % records thực tế so với expected. <em>100% = hoàn hảo</em><br>
+            - <strong>Gaps</strong>: Số lần bị thiếu dữ liệu >2 giờ (market đóng cửa hoặc lỗi fetch)<br>
+            - <strong>Outliers</strong>: Số lần giá thay đổi >20% trong 1 record (có thể là lỗi dữ liệu)<br>
+            - <strong>Điểm chất lượng</strong>: Tính theo công thức: 100 - (gaps×2) - (outliers×5). <em>Trên 90 = Excellent</em>
+            </small>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-hover">
+                <thead class="table-light">
+                    <tr>
+                        <th>Mã CP</th>
+                        <th>Records</th>
+                        <th>Cập nhật cuối</th>
+                        <th>Độ đầy đủ</th>
+                        <th>Gaps</th>
+                        <th>Outliers</th>
+                        <th>Điểm CL</th>
+                        <th>Trạng thái</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for stock in stocks %}
+                    <tr>
+                        <td><strong>{{ stock.symbol }}</strong></td>
+                        <td>{{ stock.total_records }}</td>
+                        <td><small>{{ stock.latest_update }}</small></td>
+                        <td>
+                            <div class="progress-bar-custom">
+                                <div class="progress-fill" 
+                                     style="width: {{ stock.completeness }}%; 
+                                            background: {% if stock.completeness >= 80 %}#10b981{% elif stock.completeness >= 60 %}#3b82f6{% elif stock.completeness >= 40 %}#f59e0b{% else %}#ef4444{% endif %};">
+                                    {{ stock.completeness }}%
+                                </div>
+                            </div>
+                        </td>
+                        <td>
+                            {% if stock.missing_gaps > 0 %}
+                                <span class="badge bg-warning">{{ stock.missing_gaps }}</span>
+                            {% else %}
+                                <span class="badge bg-success">0</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if stock.outliers > 0 %}
+                                <span class="badge bg-danger">{{ stock.outliers }}</span>
+                            {% else %}
+                                <span class="badge bg-success">0</span>
+                            {% endif %}
+                        </td>
+                        <td><strong>{{ stock.quality_score }}</strong></td>
+                        <td>
+                            {% if stock.quality_score >= 90 %}
+                                <span class="quality-badge quality-excellent">Excellent</span>
+                            {% elif stock.quality_score >= 70 %}
+                                <span class="quality-badge quality-good">Tốt</span>
+                            {% elif stock.quality_score >= 50 %}
+                                <span class="quality-badge quality-fair">Trung bình</span>
+                            {% else %}
+                                <span class="quality-badge quality-poor">Kém</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Detailed Stats -->
+    <div class="row">
+        <div class="col-md-6">
+            <div class="quality-card">
+                <h5><i class="bi bi-check-circle text-success"></i> Cổ Phiếu Chất Lượng Cao</h5>
+                <p class="text-muted">Điểm chất lượng ≥ 90 (Dữ liệu rất đầy đủ, ít lỗi)</p>
+                <ul>
+                    {% for stock in stocks %}
+                        {% if stock.quality_score >= 90 %}
+                            <li><strong>{{ stock.symbol }}</strong> - Điểm: {{ stock.quality_score }}</li>
+                        {% endif %}
+                    {% endfor %}
+                </ul>
+            </div>
+        </div>
+        <div class="col-md-6">
+            <div class="quality-card">
+                <h5><i class="bi bi-exclamation-triangle text-warning"></i> Cần Chú Ý</h5>
+                <p class="text-muted">Điểm < 70 hoặc Gaps > 5 (Dữ liệu thiếu sót, cần fetch lại)</p>
+                <ul>
+                    {% for stock in stocks %}
+                        {% if stock.quality_score < 70 or stock.missing_gaps > 5 %}
+                            <li>
+                                <strong>{{ stock.symbol }}</strong> - 
+                                Điểm: {{ stock.quality_score }}, 
+                                Gaps: {{ stock.missing_gaps }}, 
+                                Outliers: {{ stock.outliers }}
+                            </li>
+                        {% endif %}
+                    {% endfor %}
+                </ul>
+            </div>
+        </div>
+    </div>
+
+    <!-- Price Range Info -->
+    <div class="quality-card mt-4">
+        <h5><i class="bi bi-bar-chart-line"></i> Thống Kê Biên Độ Giá (7 Ngày)</h5>
+        <div class="alert alert-light">
+            <small><strong>📖 Cách đọc:</strong><br>
+            - <strong>Min/Max Price</strong>: Giá thấp nhất/cao nhất trong 7 ngày<br>
+            - <strong>Avg Price</strong>: Giá trung bình<br>
+            - <strong>Range</strong>: Khoảng biến động (Max - Min)<br>
+            - <strong>Volatility</strong>: Độ biến động. <span class="badge bg-success">Low</span> = ổn định, <span class="badge bg-danger">High</span> = dao động mạnh
+            </small>
+        </div>
+        <div class="table-responsive">
+            <table class="table">
+                <thead class="table-light">
+                    <tr>
+                        <th>Mã CP</th>
+                        <th>Giá thấp nhất</th>
+                        <th>Giá cao nhất</th>
+                        <th>Giá TB</th>
+                        <th>Biên độ</th>
+                        <th>Độ biến động</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for stock in stocks %}
+                    <tr>
+                        <td><strong>{{ stock.symbol }}</strong></td>
+                        <td>${{ stock.min_price }}</td>
+                        <td>${{ stock.max_price }}</td>
+                        <td>${{ stock.avg_price }}</td>
+                        <td>${{ stock.max_price|add:0|floatformat:2|add:"-"|add:stock.min_price|floatformat:2 }}</td>
+                        <td>
+                            {% widthratio stock.max_price stock.min_price 100 as volatility %}
+                            {% if volatility > 110 %}
+                                <span class="badge bg-danger">Cao</span>
+                            {% elif volatility > 105 %}
+                                <span class="badge bg-warning">Trung bình</span>
+                            {% else %}
+                                <span class="badge bg-success">Thấp</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Actions -->
+    <div class="text-center mt-4">
+        <a href="{% url 'update_stocks' %}" class="btn btn-primary btn-lg me-3">
+            <i class="bi bi-arrow-repeat"></i> Update Data
+        </a>
+        <a href="{% url 'dashboard' %}" class="btn btn-secondary btn-lg">
+            <i class="bi bi-speedometer2"></i> Back to Dashboard
+        </a>
+    </div>
+</div>
+{% endblock %}

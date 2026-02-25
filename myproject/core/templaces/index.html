@@ -1,0 +1,47 @@
+{% extends 'base.html' %}
+
+{% block title %}Hệ thống Giám sát Dữ liệu - Trang Chủ{% endblock %}
+
+{% block content %}
+<div class="container py-5">
+    <div class="p-5 text-center text-white hero-section rounded-4">
+        <h1 class="display-4 fw-bold">Hệ thống phân tích dữ liệu cổ phiếu</h1>
+        <p class="col-lg-8 mx-auto fs-5">
+            Một giải pháp mạnh mẽ xây dựng ứng dụng trên Django và InfluxDB để thu thập, lưu trữ và phân tích dữ liệu chuỗi thời gian.
+        </p>
+    </div>
+
+    <div class="row mt-5">
+        <div class="col-lg-4 mb-4">
+            <div class="card h-100 shadow-sm feature-card rounded-4">
+                <div class="card-body text-center">
+                    <i class="bi bi-activity feature-icon text-primary"></i>
+                    <h5 class="card-title mt-3">Xem Biểu đồ</h5>
+                    <p class="card-text">Xem biểu đồ phân tích các mã cổ phiếu đã được thu thập.</p> 
+                    <a href="{% url 'home' %}" class="btn btn-primary">Xem biểu đồ</a> 
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-4 mb-4">
+            <div class="card h-100 shadow-sm feature-card rounded-4">
+                <div class="card-body text-center">
+                     <i class="bi bi-arrow-clockwise feature-icon text-success"></i>
+                    <h5 class="card-title mt-3">Cập nhật dữ liệu</h5>
+                    <p class="card-text">Lấy dữ liệu cổ phiếu mới nhất từ API và lưu vào cơ sở dữ liệu InfluxDB.</p> 
+                    <a href="{% url 'update_stocks' %}" class="btn btn-success">Cập nhật ngay</a>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-4 mb-4">
+            <div class="card h-100 shadow-sm feature-card rounded-4">
+                <div class="card-body text-center">
+                    <i class="bi bi-sliders feature-icon text-dark"></i>
+                    <h5 class="card-title mt-3">Quản trị hệ thống</h5>
+                    <p class="card-text">Truy cập trang quản trị Django để quản lý người dùng và các cấu hình khác.</p> 
+                    <a href="/admin/" class="btn btn-dark">Trang Admin</a> 
+                </div>
+            </div>
+    </div>
+</div>
+
+{% endblock %}

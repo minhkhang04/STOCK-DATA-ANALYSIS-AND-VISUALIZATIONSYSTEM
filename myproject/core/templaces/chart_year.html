@@ -1,0 +1,203 @@
+{% extends "base.html" %}
+
+{% block title %}Biểu đồ theo năm: {{ symbol }}{% endblock %}
+
+{% block style %}
+  <style>
+    .chart-container {
+      position: relative;
+      height: 500px;
+      width: 100%;
+      background: #fff;
+      border-radius: 12px;
+      padding: 20px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+    }
+  </style>
+{% endblock %}
+
+{% block content %}
+<div class="container my-5">
+  <div class="text-center mb-4">
+    <h1 class="display-5 fw-bold">📈 Biểu đồ giá theo năm: {{ symbol }}</h1>
+    <p class="text-muted">Hiển thị giá và phần trăm thay đổi mỗi năm</p>
+    <a href="{% url 'chart_view' symbol=symbol %}" class="btn btn-outline-secondary mt-2">Quay lại xem chi tiết</a>
+  </div>
+
+  <div class="chart-container">
+    <canvas id="stockChartYear"></canvas>
+  </div>
+
+  <!-- Phần mới: Biểu đồ dự đoán giá -->
+  <div class="mt-5">
+    <h2 class="text-center mb-4">🔮 Dự đoán giá 2 năm tới</h2>
+    <p class="text-center text-muted">Dựa trên mô hình Hồi quy tuyến tính từ toàn bộ dữ liệu lịch sử theo năm.</p>
+    <div id="predictionChartContainer" class="chart-container">
+        <canvas id="predictionChart"></canvas>
+    </div>
+  </div>
+</div>
+
+  <!-- Thư viện Chart.js và adapter thời gian -->
+  <script src="https://cdn.jsdelivr.net/npm/luxon@^3"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@^3"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-luxon@^1"></script>
+
+  <script>
+    // --- Dữ liệu cho biểu đồ lịch sử ---
+    const labels = {{ times|safe }};
+    const closes = {{ closes|safe }};
+    const opens = {{ opens|safe }};
+    const highs = {{ highs|safe }};
+    const lows = {{ lows|safe }};
+    const volumes = {{ volumes|safe }};
+    const percentChanges = {{ percent_changes|safe }};
+
+    const ctx = document.getElementById('stockChartYear').getContext('2d');
+    new Chart(ctx, {
+      type: 'line',
+      data: {
+        labels: labels,
+        datasets: [
+          {
+            label: 'Giá đóng cửa (Close)',
+            data: closes,
+            borderColor: 'rgb(54, 162, 235)',
+            borderWidth: 3,
+            fill: true,
+            backgroundColor: 'rgba(54, 162, 235, 0.1)',
+            tension: 0.1,
+            yAxisID: 'y-axis-price',
+          },
+          {
+            label: 'Giá mở cửa (Open)',
+            data: opens,
+            borderColor: 'rgb(255, 99, 132)',
+            borderWidth: 2,
+            fill: false,
+            tension: 0.1,
+            yAxisID: 'y-axis-price',
+          },
+          {
+            type: 'line',
+            label: '% Thay đổi (năm)',
+            data: percentChanges,
+            borderColor: 'rgb(255, 159, 64)',
+            borderWidth: 2,
+            borderDash: [5, 5],
+            yAxisID: 'y-axis-percent',
+            fill: false,
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        interaction: { mode: 'index', intersect: false },
+        plugins: {
+          tooltip: {
+            position: 'nearest',
+            callbacks: {
+              footer: function(tooltipItems) {
+                const index = tooltipItems[0].dataIndex;
+                const o = opens[index];
+                const h = highs[index];
+                const l = lows[index];
+                const v = volumes[index];
+                const pChange = percentChanges[index];
+                const pChangeString = pChange !== null ? `${pChange.toFixed(2)}%` : 'N/A';
+                return [
+                  `Open:   ${o}`, `High:   ${h}`, `Low:    ${l}`,
+                  `Volume: ${v ? v.toLocaleString('en-US') : 'N/A'}`,
+                  `Change: ${pChangeString}`
+                ];
+              }
+            }
+          }
+        },
+        scales: {
+          x: {
+            type: 'time',
+            time: {
+              unit: 'year',
+              tooltipFormat: 'yyyy',
+              displayFormats: { year: 'yyyy' }
+            },
+            title: { display: true, text: 'Năm' }
+          },
+          'y-axis-price': {
+            type: 'linear',
+            position: 'left',
+            title: { display: true, text: 'Giá cổ phiếu (USD)' },
+          },
+          'y-axis-percent': {
+            type: 'linear',
+            position: 'right',
+            title: { display: true, text: '% Thay đổi' },
+            ticks: { callback: function(value) { return value.toFixed(1) + '%'; } },
+            grid: { drawOnChartArea: false }
+          }
+        }
+      }
+    });
+  </script>
+
+  <script>
+    // --- Dữ liệu cho biểu đồ dự đoán ---
+    const predActualTimes = {{ pred_actual_times|safe }};
+    const predActualCloses = {{ pred_actual_closes|safe }};
+    const predRegressionLine = {{ pred_regression_line|safe }};
+    const predPredictedTimes = {{ pred_predicted_times|safe }};
+    const predPredictedValues = {{ pred_predicted_values|safe }};
+
+    const trendLineData = [...predRegressionLine, ...predPredictedValues];
+    const trendLineLabels = [...predActualTimes, ...predPredictedTimes];
+
+    const predictionCtx = document.getElementById('predictionChart').getContext('2d');
+    new Chart(predictionCtx, {
+      type: 'line',
+      data: {
+        labels: trendLineLabels,
+        datasets: [
+          {
+            label: 'Giá thực tế',
+            data: predActualCloses,
+            borderColor: 'rgb(54, 162, 235)',
+            borderWidth: 2,
+            pointRadius: 2,
+            tension: 0.1,
+          },
+          {
+            label: 'Xu hướng & Dự đoán 2 năm',
+            data: trendLineData,
+            borderColor: 'rgb(255, 99, 71)',
+            borderWidth: 2.5,
+            pointRadius: 2,
+            fill: false,
+            borderDash: [10, 5],
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        interaction: { mode: 'index', intersect: false },
+        plugins: { tooltip: { position: 'nearest' } },
+        scales: {
+          x: {
+            type: 'time',
+            time: {
+              unit: 'year',
+              tooltipFormat: 'yyyy',
+              displayFormats: { year: 'yyyy' }
+            },
+            title: { display: true, text: 'Năm' }
+          },
+          y: {
+            title: { display: true, text: 'Giá dự kiến (USD)' }
+          }
+        }
+      }
+    });
+  </script>
+{% endblock %}

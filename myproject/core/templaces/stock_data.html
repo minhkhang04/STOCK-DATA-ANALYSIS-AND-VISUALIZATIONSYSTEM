@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>{{ symbol }} Stock Data</title>
+</head>
+<body>
+    <h2>Thông tin cổ phiếu: {{ symbol }}</h2>
+    {% if data %}
+    <table border="1" cellpadding="8" style="border-collapse: collapse;">
+        <tr><th>Chỉ số</th><th>Giá trị</th></tr>
+        <tr><td>Open</td><td>{{ data.open }}</td></tr>
+        <tr><td>High</td><td>{{ data.high }}</td></tr>
+        <tr><td>Low</td><td>{{ data.low }}</td></tr>
+        <tr><td>Close</td><td>{{ data.close }}</td></tr>
+        <tr><td>Volume</td><td>{{ data.volume }}</td></tr>
+    </table>
+    {% else %}
+        <p>Không có dữ liệu.</p>
+    {% endif %}
+</body>
+</html>

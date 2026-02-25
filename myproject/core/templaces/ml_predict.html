@@ -1,0 +1,328 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}ML Prediction - {{ symbol }}{% endblock %}
+
+{% block style %}
+<style>
+    .ml-card {
+        background: white;
+        border-radius: 12px;
+        padding: 30px;
+        box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+        margin-bottom: 30px;
+    }
+    
+    .metric-box {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+        padding: 20px;
+        border-radius: 10px;
+        text-align: center;
+        margin-bottom: 20px;
+    }
+    
+    .metric-box h3 {
+        margin: 0;
+        font-size: 2rem;
+    }
+    
+    .metric-box p {
+        margin: 5px 0 0 0;
+        opacity: 0.9;
+    }
+    
+    .winner-badge {
+        display: inline-block;
+        background: #10b981;
+        color: white;
+        padding: 5px 15px;
+        border-radius: 20px;
+        font-weight: bold;
+        margin-left: 10px;
+    }
+    
+    .comparison-table {
+        width: 100%;
+        margin-top: 20px;
+    }
+    
+    .comparison-table th {
+        background: #f3f4f6;
+        padding: 15px;
+        text-align: left;
+    }
+    
+    .comparison-table td {
+        padding: 15px;
+        border-bottom: 1px solid #e5e7eb;
+    }
+    
+    .better {
+        color: #10b981;
+        font-weight: bold;
+    }
+    
+    .worse {
+        color: #ef4444;
+        font-weight: bold;
+    }
+    
+    .feature-bar {
+        background: #e5e7eb;
+        height: 25px;
+        border-radius: 5px;
+        overflow: hidden;
+        margin-bottom: 10px;
+    }
+    
+    .feature-fill {
+        background: linear-gradient(90deg, #667eea 0%, #764ba2 100%);
+        height: 100%;
+        display: flex;
+        align-items: center;
+        padding-left: 10px;
+        color: white;
+        font-weight: bold;
+        font-size: 0.9rem;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container my-5">
+    <div class="text-center mb-5">
+        <h1 class="display-4"><i class="bi bi-robot"></i> Dự Đoán Bằng Machine Learning</h1>
+        <h2 class="text-muted">{{ symbol }}</h2>
+        <p class="lead">So sánh 2 mô hình: Hồi quy Tuyến tính vs Rừng Ngẫu nhiên (Random Forest)</p>
+        <div class="alert alert-info mt-3" style="max-width: 800px; margin: 0 auto;">
+            <small><strong>💡 Giải thích:</strong> Hai mô hình AI được huấn luyện trên dữ liệu lịch sử để dự đoán giá cổ phiếu ngày mai. 
+            Model nào có <strong>MAE thấp hơn</strong> = dự đoán chính xác hơn.</small>
+        </div>
+    </div>
+
+    <!-- Loading State -->
+    <div id="loading" class="text-center py-5">
+        <div class="spinner-border text-primary" role="status" style="width: 3rem; height: 3rem;">
+            <span class="visually-hidden">Loading...</span>
+        </div>
+        <p class="mt-3">Đang huấn luyện mô hình và kiểm tra lại dữ liệu lịch sử...</p>
+    </div>
+
+    <!-- Results Container (hidden initially) -->
+    <div id="results" style="display: none;">
+        <!-- Model Comparison -->
+        <div class="ml-card">
+            <h3 class="mb-4"><i class="bi bi-graph-up"></i> So Sánh Độ Chính Xác</h3>
+            <div class="alert alert-light">
+                <small><strong>📖 Cách đọc:</strong> 
+                - <strong>MAE</strong> (Sai số trung bình): Trung bình mô hình sai bao nhiêu $ so với giá thật. <em>Càng thấp càng tốt.</em><br>
+                - <strong>RMSE</strong> (Căn bậc hai sai số): Tương tự MAE nhưng phạt nặng hơn các dự đoán sai lệch lớn.<br>
+                - <strong>R² Score</strong> (Hệ số xác định): Độ khớp với dữ liệu thật (0-1). <em>Càng gần 1 càng tốt.</em><br>
+                - <strong>Dự đoán tiếp theo</strong>: Giá cổ phiếu dự kiến cho điểm dữ liệu kế tiếp.
+                </small>
+            </div>
+            <div class="row">
+                <div class="col-md-6">
+                    <h5>Hồi Quy Tuyến Tính (Linear Regression)</h5>
+                    <div class="metric-box" style="background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);">
+                        <h3 id="lr-mae">-</h3>
+                        <p>MAE - Sai số trung bình ($)</p>
+                    </div>
+                    <p><strong>RMSE:</strong> <span id="lr-rmse">-</span></p>
+                    <p><strong>Độ khớp (R²):</strong> <span id="lr-r2">-</span></p>
+                    <p><strong>Dự đoán tiếp theo:</strong> $<span id="lr-pred">-</span></p>
+                </div>
+                <div class="col-md-6">
+                    <h5>Rừng Ngẫu Nhiên (Random Forest) <span class="winner-badge" id="winner-badge" style="display: none;">THẮNG</span></h5>
+                    <div class="metric-box" style="background: linear-gradient(135deg, #10b981 0%, #059669 100%);">
+                        <h3 id="rf-mae">-</h3>
+                        <p>MAE - Sai số trung bình ($)</p>
+                    </div>
+                    <p><strong>RMSE:</strong> <span id="rf-rmse">-</span></p>
+                    <p><strong>Độ khớp (R²):</strong> <span id="rf-r2">-</span></p>
+                    <p><strong>Dự đoán tiếp theo:</strong> $<span id="rf-pred">-</span></p>
+                </div>
+            </div>
+
+            <table class="comparison-table mt-4">
+                <thead>
+                    <tr>
+                        <th>Chỉ số</th>
+                        <th>Hồi quy Tuyến tính</th>
+                        <th>Rừng Ngẫu nhiên</th>
+                        <th>Cải thiện (%)</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><strong>MAE</strong></td>
+                        <td id="table-lr-mae">-</td>
+                        <td id="table-rf-mae">-</td>
+                        <td id="mae-improvement">-</td>
+                    </tr>
+                    <tr>
+                        <td><strong>RMSE</strong></td>
+                        <td id="table-lr-rmse">-</td>
+                        <td id="table-rf-rmse">-</td>
+                        <td id="rmse-improvement">-</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Feature Importance -->
+        <div class="ml-card">
+            <h3 class="mb-4"><i class="bi bi-bar-chart"></i> Độ Quan Trọng Của Các Yếu Tố (Feature Importance)</h3>
+            <div class="alert alert-light">
+                <small><strong>📖 Cách đọc:</strong> Biểu đồ này cho biết <strong>yếu tố nào ảnh hưởng nhiều nhất</strong> đến việc mô hình Random Forest dự đoán giá. 
+                Thanh dài hơn = ảnh hưởng lớn hơn. VD: Nếu "close" (giá đóng cửa) có thanh dài nhất nghĩa là giá hiện tại là yếu tố chính để dự đoán giá mai.</small>
+            </div>
+            <div id="feature-importance"></div>
+        </div>
+
+        <!-- Backtesting Results -->
+        <div class="ml-card">
+            <h3 class="mb-4"><i class="bi bi-cash-coin"></i> Kết Quả Kiểm Tra Ngược (Backtesting)</h3>
+            <div class="alert alert-light mb-3">
+                <small><strong>📖 Cách đọc:</strong> Giả lập chiến lược giao dịch: "<strong>Mua khi model dự đoán giá tăng >0.2%, giữ 1 ngày rồi bán</strong>". 
+                Kiểm tra trên dữ liệu lịch sử để xem chiến lược này có hiệu quả không. 
+                <em>(Nếu không có dự đoán nào >0.2%, tự động chọn top 30% dự đoán tốt nhất để đảm bảo có giao dịch kiểm tra)</em><br>
+                - <strong>Tổng giao dịch</strong>: Số lần thực hiện mua-bán theo chiến lược.<br>
+                - <strong>GD thắng</strong>: Số lần bán được giá cao hơn giá mua (có lãi).<br>
+                - <strong>Tỷ lệ thắng</strong>: % giao dịch có lãi. <em>Trên 50% = chiến lược tốt.</em><br>
+                - <strong>Lợi nhuận tổng</strong>: % lãi/lỗ nếu áp dụng chiến lược này (compound return).
+                <br><strong>💡 Lưu ý:</strong> Kết quả âm (-%) không có nghĩa model kém, mà có thể do chiến lược entry/exit chưa tối ưu hoặc thị trường sideway.
+                </small>
+            </div>
+            <p><strong>Chiến lược:</strong> <span id="strategy">-</span></p>
+            <div class="row mt-4">
+                <div class="col-md-3">
+                    <div class="metric-box" style="background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);">
+                        <h3 id="total-trades">-</h3>
+                        <p>Tổng giao dịch</p>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="metric-box" style="background: linear-gradient(135deg, #10b981 0%, #059669 100%);">
+                        <h3 id="winning-trades">-</h3>
+                        <p>GD thắng</p>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="metric-box" style="background: linear-gradient(135deg, #8b5cf6 0%, #7c3aed 100%);">
+                        <h3 id="win-rate">-%</h3>
+                        <p>Tỷ lệ thắng</p>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="metric-box" style="background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);">
+                        <h3 id="total-return">-%</h3>
+                        <p>Lợi nhuận tổng</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Dataset Info -->
+        <div class="ml-card">
+            <h3 class="mb-4"><i class="bi bi-database"></i> Thông Tin Tập Dữ Liệu</h3>
+            <div class="alert alert-light mb-3">
+                <small><strong>📖 Cách đọc:</strong> 
+                - <strong>Tổng điểm dữ liệu</strong>: Số lượng records (bản ghi) được dùng để training + testing.<br>
+                - <strong>Dữ liệu huấn luyện</strong>: 80% data để "dạy" model học cách dự đoán.<br>
+                - <strong>Dữ liệu kiểm tra</strong>: 20% data để kiểm tra xem model có dự đoán đúng không (model chưa "thấy" data này khi học).
+                </small>
+            </div>
+            <p><strong>Tổng điểm dữ liệu:</strong> <span id="data-points">-</span> records</p>
+            <p><strong>Dữ liệu huấn luyện (80%):</strong> <span id="train-size">-</span> records</p>
+            <p><strong>Dữ liệu kiểm tra (20%):</strong> <span id="test-size">-</span> records</p>
+        </div>
+    </div>
+
+    <div class="text-center mt-4">
+        <a href="{% url 'chart_view' symbol=symbol %}" class="btn btn-primary btn-lg">
+            <i class="bi bi-arrow-left"></i> Quay lại Biểu đồ
+        </a>
+    </div>
+</div>
+
+<script>
+    const symbol = "{{ symbol }}";
+    
+    // Fetch ML prediction results
+    fetch(`/ml-predict/${symbol}/`)
+        .then(response => {
+            if (!response.ok) {
+                return response.json().then(err => {
+                    throw new Error(err.error || 'Server error');
+                });
+            }
+            return response.json();
+        })
+        .then(data => {
+            // Hide loading
+            document.getElementById('loading').style.display = 'none';
+            document.getElementById('results').style.display = 'block';
+            
+            // Linear Regression
+            document.getElementById('lr-mae').textContent = data.linear_regression.mae;
+            document.getElementById('lr-rmse').textContent = data.linear_regression.rmse;
+            document.getElementById('lr-r2').textContent = data.linear_regression.r2_score;
+            document.getElementById('lr-pred').textContent = data.linear_regression.next_prediction;
+            document.getElementById('table-lr-mae').textContent = data.linear_regression.mae;
+            document.getElementById('table-lr-rmse').textContent = data.linear_regression.rmse;
+            
+            // Random Forest
+            document.getElementById('rf-mae').textContent = data.random_forest.mae;
+            document.getElementById('rf-rmse').textContent = data.random_forest.rmse;
+            document.getElementById('rf-r2').textContent = data.random_forest.r2_score;
+            document.getElementById('rf-pred').textContent = data.random_forest.next_prediction;
+            document.getElementById('table-rf-mae').textContent = data.random_forest.mae;
+            document.getElementById('table-rf-rmse').textContent = data.random_forest.rmse;
+            
+            // Show winner badge
+            if (data.comparison.winner === "Random Forest") {
+                document.getElementById('winner-badge').style.display = 'inline-block';
+            }
+            
+            // Improvements
+            const maeImprovement = data.comparison.mae_improvement;
+            const rmseImprovement = data.comparison.rmse_improvement;
+            
+            document.getElementById('mae-improvement').innerHTML = 
+                `<span class="${maeImprovement > 0 ? 'better' : 'worse'}">${maeImprovement > 0 ? '+' : ''}${maeImprovement}%</span>`;
+            document.getElementById('rmse-improvement').innerHTML = 
+                `<span class="${rmseImprovement > 0 ? 'better' : 'worse'}">${rmseImprovement > 0 ? '+' : ''}${rmseImprovement}%</span>`;
+            
+            // Feature Importance
+            const featuresHtml = data.random_forest.feature_importance.map(f => {
+                const width = f.importance * 100;
+                return `
+                    <div class="feature-bar">
+                        <div class="feature-fill" style="width: ${width}%">
+                            ${f.feature}: ${(f.importance * 100).toFixed(1)}%
+                        </div>
+                    </div>
+                `;
+            }).join('');
+            document.getElementById('feature-importance').innerHTML = featuresHtml;
+            
+            // Backtesting
+            document.getElementById('strategy').textContent = data.backtesting.strategy;
+            document.getElementById('total-trades').textContent = data.backtesting.total_trades;
+            document.getElementById('winning-trades').textContent = data.backtesting.winning_trades;
+            document.getElementById('win-rate').textContent = data.backtesting.win_rate + '%';
+            document.getElementById('total-return').textContent = data.backtesting.total_return_pct + '%';
+            
+            // Dataset Info
+            document.getElementById('data-points').textContent = data.data_points;
+            document.getElementById('train-size').textContent = data.train_size;
+            document.getElementById('test-size').textContent = data.test_size;
+        })
+        .catch(error => {
+            document.getElementById('loading').innerHTML = 
+                '<div class="alert alert-danger">Error loading prediction: ' + error.message + '</div>';
+        });
+</script>
+{% endblock %}

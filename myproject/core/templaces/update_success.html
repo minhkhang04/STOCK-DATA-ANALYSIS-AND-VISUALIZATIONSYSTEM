@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+
+{% block title %}Cập nhật thành công{% endblock %}
+
+{% block content %}
+<div class="container my-5 text-center">
+    <div class="p-5 rounded-4" style="background-color: #e9f7ef;">
+        <i class="bi bi-check-circle-fill text-success" style="font-size: 4rem;"></i>
+        <h1 class="display-5 fw-bold mt-3">Cập nhật thành công!</h1>
+        <p class="fs-5 text-muted">Dữ liệu cổ phiếu mới nhất đã được tải về và lưu vào cơ sở dữ liệu.</p>
+        <button onclick="history.back()" class="btn btn-primary btn-lg mt-4">
+            <i class="bi bi-arrow-left"></i> Quay lại trang trước
+        </button>
+    </div>
+</div>
+{% endblock %}

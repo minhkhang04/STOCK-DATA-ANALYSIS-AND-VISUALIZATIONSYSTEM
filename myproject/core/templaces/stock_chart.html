@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <title>Stock Dashboard</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            text-align: center;
+            background-color: #f0f6ff;
+        }
+        h1 {
+            margin-top: 20px;
+        }
+        .buttons {
+            margin: 20px;
+        }
+        button {
+            margin: 5px;
+            padding: 10px 15px;
+            border-radius: 8px;
+            border: none;
+            background-color: #007bff;
+            color: white;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+        button:hover {
+            background-color: #0056b3;
+        }
+        canvas {
+            width: 90% !important;
+            max-width: 1000px;
+            height: 400px !important;
+        }
+    </style>
+</head>
+<body>
+    <h1>📈 Stock Dashboard</h1>
+    <div class="buttons">
+        {% for symbol in symbols %}
+            <button onclick="loadStock('{{ symbol }}')">{{ symbol }}</button>
+        {% endfor %}
+    </div>
+    <canvas id="chart"></canvas>
+
+    <script>
+        let chart;
+
+        async function loadStock(symbol) {
+            const res = await fetch(`/stocks/${symbol}/`);
+            const data = await res.json();
+            const labels = data.map(d => d.time);
+            const values = data.map(d => d.value);
+
+            const ctx = document.getElementById("chart").getContext("2d");
+
+            if (chart) chart.destroy();
+
+            chart = new Chart(ctx, {
+                type: "line",
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: symbol + " (Close Price)",
+                        data: values,
+                        borderWidth: 2,
+                        borderColor: "#007bff",
+                        fill: false
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    scales: {
+                        x: { display: true, title: { display: true, text: "Time" }},
+                        y: { display: true, title: { display: true, text: "Price (USD)" }}
+                    }
+                }
+            });
+        }
+    </script>
+</body>
+</html>

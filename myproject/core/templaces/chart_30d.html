@@ -1,0 +1,321 @@
+{% extends "base.html" %}
+
+{% block title %}Biểu đồ 30 ngày: {{ symbol }}{% endblock %}
+
+{% block style %}
+  <style>
+    .chart-container {
+      position: relative;
+      height: 500px;
+      width: 100%;
+      background: #fff;
+      border-radius: 12px;
+      padding: 20px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+    }
+  </style>
+{% endblock %}
+
+{% block content %}
+<div class="container my-5">
+  <div class="text-center mb-4">
+    <h1 class="display-5 fw-bold">📈 Biểu đồ giá 30 ngày: {{ symbol }}</h1>
+    <p class="text-muted">Hiển thị giá và phần trăm thay đổi mỗi ngày</p>
+    <a href="{% url 'chart_view' symbol=symbol %}" class="btn btn-outline-secondary mt-2">Quay lại xem chi tiết</a>
+  </div>
+
+  <div class="chart-container">
+    <canvas id="stockChart30d"></canvas>
+  </div>
+
+  <!-- Biểu đồ khối lượng giao dịch theo tháng -->
+  <div class="mt-5">
+    <h2 class="text-center mb-4">📊 Khối lượng giao dịch theo tháng</h2>
+    <p class="text-center text-muted">Tổng khối lượng giao dịch mỗi tháng từ dữ liệu lịch sử.</p>
+    <div class="chart-container">
+        <canvas id="monthlyVolumeChart"></canvas>
+    </div>
+    <!-- Phần hiển thị kết luận phân tích tháng -->
+    <div class="row mt-4 justify-content-center">
+      <div class="col-md-5 p-4 rounded-3 conclusion-box me-md-3 mb-3 mb-md-0">
+        <h5 class="text-success"><i class="bi bi-graph-up"></i> Tháng giao dịch sôi động nhất</h5>
+        <p>{{ best_month_conclusion }}</p>
+      </div>
+      <div class="col-md-5 p-4 rounded-3 conclusion-box">
+        <h5 class="text-danger"><i class="bi bi-graph-down"></i> Tháng giao dịch ảm đạm nhất</h5>
+        <p>{{ worst_month_conclusion }}</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Phần mới: Biểu đồ dự đoán giá -->
+  <div class="mt-5">
+    <h2 class="text-center mb-4">🔮 Dự đoán giá 7 ngày tới</h2>
+    <p class="text-center text-muted">Dựa trên mô hình Hồi quy tuyến tính đa biến (Open, Close, Volume) từ toàn bộ dữ liệu lịch sử.</p>
+    <div id="predictionChartContainer" class="chart-container"></div>
+  </div>
+</div>
+
+  <!-- Thư viện Chart.js và adapter thời gian -->
+  <script src="https://cdn.jsdelivr.net/npm/luxon@^3"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@^3"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-luxon@^1"></script>
+
+  <script>
+    const labels = {{ times|safe }};
+    const closes = {{ closes|safe }};
+    const opens = {{ opens|safe }};
+    const highs = {{ highs|safe }};
+    const lows = {{ lows|safe }};
+    const volumes = {{ volumes|safe }};
+    const percentChanges = {{ percent_changes|safe }};
+
+    const ctx = document.getElementById('stockChart30d').getContext('2d');
+    new Chart(ctx, {
+      type: 'line',
+      data: {
+        labels: labels, // Để nguyên mảng thời gian
+        datasets: [
+          {
+            label: 'Giá đóng cửa (Close)',
+            data: closes,
+            borderColor: 'rgb(54, 162, 235)',
+            borderWidth: 3,
+            fill: true,
+            backgroundColor: 'rgba(54, 162, 235, 0.1)',
+            tension: 0.1,
+            yAxisID: 'y-axis-price',
+          },
+          {
+            label: 'Giá mở cửa (Open)',
+            data: opens,
+            borderColor: 'rgb(255, 99, 132)', // Màu đỏ
+            borderWidth: 2,
+            fill: false, // Không tô màu nền để tránh rối
+            tension: 0.1,
+            yAxisID: 'y-axis-price',
+          },
+          {
+            type: 'line',
+            label: '% Thay đổi (ngày)',
+            data: percentChanges,
+            borderColor: 'rgb(255, 159, 64)', // Màu cam
+            backgroundColor: 'rgba(255, 159, 64, 0.2)',
+            borderWidth: 2,
+            borderDash: [5, 5], // Vẽ đường nét đứt để dễ phân biệt
+            yAxisID: 'y-axis-percent', // Gán vào trục % mới
+            fill: false,
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        interaction: {
+          mode: 'index',
+          intersect: false,
+        },
+        plugins: {
+          tooltip: {
+            enabled: true,
+            position: 'nearest',
+            callbacks: {
+              // Tùy chỉnh nội dung hiển thị trong footer của tooltip
+              footer: function(tooltipItems) {
+                const index = tooltipItems[0].dataIndex;
+                
+                const o = opens[index];
+                const h = highs[index];
+                const l = lows[index];
+                const v = volumes[index];
+
+                const formattedVolume = v ? v.toLocaleString('en-US') : 'N/A';
+                const pChange = percentChanges[index];
+                const pChangeString = pChange !== null ? `${pChange.toFixed(2)}%` : 'N/A';
+
+                // Trả về một mảng các chuỗi, mỗi chuỗi là một dòng trong footer
+                return [
+                  `Open:   ${o}`, 
+                  `High:   ${h}`, 
+                  `Low:    ${l}`, 
+                  `Volume: ${formattedVolume}`, 
+                  `Change: ${pChangeString}`
+                ];
+              }
+            }
+          }
+        },
+        scales: {
+          x: {
+            type: 'time', // Sử dụng trục thời gian
+            time: {
+              unit: 'day', // Hiển thị theo đơn vị ngày
+              tooltipFormat: 'DD', // Định dạng tooltip: 26 Oct 2025
+              displayFormats: {
+                day: 'dd MMM'
+              }
+            },
+            title: { display: true, text: 'Ngày' }
+          },
+          'y-axis-price': { // Trục Y cho giá (bên trái)
+            type: 'linear',
+            position: 'left',
+            title: { display: true, text: 'Giá cổ phiếu (USD)' },
+          },
+          'y-axis-percent': { // Trục Y mới cho % (bên phải)
+            type: 'linear',
+            position: 'right',
+            title: { 
+              display: true, 
+              text: '% Thay đổi'
+            },
+            ticks: {
+              // Thêm ký tự '%' vào các nhãn trên trục
+              callback: function(value) { return value.toFixed(1) + '%'; }
+            },
+            // Không vẽ lưới cho trục này để tránh rối
+            grid: { drawOnChartArea: false } 
+          }
+        }
+      }
+    });
+  </script>
+
+  <!-- JS cho biểu đồ khối lượng hàng tháng -->
+  <script>
+    const monthlyTimes = {{ monthly_times|safe }};
+    const monthlyVolumes = {{ monthly_volumes|safe }};
+
+    if (monthlyTimes.length > 0) { // Chỉ vẽ biểu đồ nếu có dữ liệu
+      const monthlyCtx = document.getElementById('monthlyVolumeChart').getContext('2d');
+      new Chart(monthlyCtx, {
+        type: 'bar',
+        data: {
+          labels: monthlyTimes,
+          datasets: [{
+            label: 'Tổng khối lượng giao dịch hàng tháng',
+            data: monthlyVolumes,
+            backgroundColor: 'rgba(75, 192, 192, 0.6)',
+            borderColor: 'rgba(75, 192, 192, 1)',
+            borderWidth: 1
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: {
+            x: {
+              type: 'time',
+              time: {
+                unit: 'month',
+                tooltipFormat: 'MMM yyyy',
+                displayFormats: { month: 'MMM yyyy' }
+              },
+              title: { display: true, text: 'Tháng' }
+            },
+            y: {
+              beginAtZero: true,
+              title: { display: true, text: 'Khối lượng' },
+              ticks: {
+                  callback: function(value) {
+                      return value.toLocaleString('en-US'); // Định dạng số lớn cho dễ đọc
+                  }
+              }
+            }
+          },
+          plugins: {
+            tooltip: {
+              callbacks: {
+                label: function(context) {
+                  let label = context.dataset.label || '';
+                  if (label) { label += ': '; }
+                  if (context.parsed.y !== null) { label += context.parsed.y.toLocaleString('en-US'); }
+                  return label;
+                }
+              }
+            }
+          }
+        }
+      });
+    }
+  </script>
+
+  <script>
+    // Dùng async/await để code gọn gàng hơn
+    (async function fetchAndDrawPredictionChart() {
+      const container = document.getElementById('predictionChartContainer');
+      try {
+        const response = await fetch(`{% url 'multivariate_prediction_view' symbol=symbol %}`);
+        if (!response.ok) {
+          const errorData = await response.json();
+          throw new Error(errorData.error || `Lỗi mạng: ${response.statusText}`);
+        }
+        const data = await response.json();
+
+        if (data.error) {
+            throw new Error(data.error);
+        }
+
+        // Tạo canvas mới bên trong container
+        container.innerHTML = '<canvas id="predictionChart"></canvas>';
+        const predictionCtx = document.getElementById('predictionChart').getContext('2d');
+
+        // Dữ liệu cho đường giá thực tế (lấy từ biểu đồ 30 ngày ở trên)
+        const actualClosesData = [...closes];
+        const actualTimesLabels = [...labels];
+
+        // Nối điểm cuối cùng của giá thực tế với điểm đầu tiên của giá dự đoán
+        const predictionLineData = new Array(actualClosesData.length - 1).fill(null);
+        predictionLineData.push(actualClosesData[actualClosesData.length - 1]);
+        predictionLineData.push(...data.predicted_values);
+
+        // Nối nhãn thời gian tương ứng
+        const allLabels = [...actualTimesLabels, ...data.predicted_times];
+
+        new Chart(predictionCtx, {
+          type: 'line',
+          data: {
+            labels: allLabels,
+            datasets: [
+              {
+                label: 'Giá đóng cửa thực tế (30 ngày)',
+                data: actualClosesData,
+                borderColor: 'rgb(54, 162, 235)',
+                backgroundColor: 'rgba(54, 162, 235, 0.1)',
+                borderWidth: 2,
+                pointRadius: 1,
+                fill: true,
+              },
+              {
+                label: 'Dự đoán 7 ngày tới',
+                data: predictionLineData,
+                borderColor: 'rgb(255, 99, 71)', // Màu đỏ cà chua
+                borderWidth: 2.5,
+                pointRadius: 2,
+                fill: false,
+                borderDash: [10, 5], // Nét đứt
+              }
+            ]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            interaction: { mode: 'index', intersect: false },
+            plugins: { tooltip: { position: 'nearest' } },
+            scales: {
+              x: {
+                type: 'time',
+                time: { tooltipFormat: 'DD', displayFormats: { day: 'dd MMM' } },
+                title: { display: true, text: 'Ngày' }
+              },
+              y: { title: { display: true, text: 'Giá dự kiến (USD)' } }
+            }
+          }
+        });
+      } catch (error) {
+        console.error('Không thể tải dữ liệu dự đoán:', error);
+        container.innerHTML = `<div class="alert alert-danger text-center">Không thể tải biểu đồ dự đoán: ${error.message}</div>`;
+      }
+    })();
+  </script>
+{% endblock %}

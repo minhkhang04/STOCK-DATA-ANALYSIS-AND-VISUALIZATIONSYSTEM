@@ -1,0 +1,150 @@
+{% extends "base.html" %}
+
+{% block title %}So sánh tất cả cổ phiếu{% endblock %}
+
+{% block style %}
+  <style>
+    .chart-container {
+      position: relative;
+      height: 500px;
+      width: 100%;
+      background: #fff;
+      border-radius: 12px;
+      padding: 20px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+    }
+  </style>
+{% endblock %}
+
+{% block content %}
+<div class="container my-5">
+  <div class="text-center mb-5">
+    <h1 class="display-5 fw-bold">📊 So sánh hiệu suất các cổ phiếu</h1>
+    <p class="text-muted">So sánh giá đóng cửa của các mã cổ phiếu theo các khung thời gian khác nhau.</p>
+    <a href="{% url 'index' %}" class="btn btn-outline-secondary mt-2">Quay lại Trang chủ</a>
+  </div>
+
+  <!-- Biểu đồ 30 ngày -->
+  <div class="mb-5">
+    <h2 class="text-center mb-4">So sánh 30 ngày gần nhất</h2>
+    <div class="chart-container">
+      <canvas id="compareChart30d"></canvas>
+    </div>
+  </div>
+
+  <!-- Biểu đồ theo năm -->
+  <div>
+    <h2 class="text-center mb-4">So sánh theo năm</h2>
+    <div class="chart-container">
+      <canvas id="compareChartYearly"></canvas>
+    </div>
+  </div>
+
+</div>
+
+  <!-- SỬA LỖI: Dùng json_script để truyền dữ liệu an toàn từ Django sang JS -->
+  {{ labels_30d|json_script:"labels-30d-data" }}
+  {{ datasets_30d|json_script:"datasets-30d-data" }}
+  {{ labels_yearly|json_script:"labels-yearly-data" }}
+  {{ datasets_yearly|json_script:"datasets-yearly-data" }}
+
+  <!-- Thư viện Chart.js và adapter thời gian -->
+  <script src="https://cdn.jsdelivr.net/npm/luxon@^3"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@^3"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-luxon@^1"></script>
+
+  <script>
+    // --- SỬA LỖI: Đọc dữ liệu từ các thẻ script đã được tạo bởi json_script ---
+    const labels30d = JSON.parse(document.getElementById('labels-30d-data').textContent);
+    const datasets30d = JSON.parse(document.getElementById('datasets-30d-data').textContent);
+    const labelsYearly = JSON.parse(document.getElementById('labels-yearly-data').textContent);
+    const datasetsYearly = JSON.parse(document.getElementById('datasets-yearly-data').textContent);
+
+    // --- Hàm tạo màu ngẫu nhiên ---
+    function getRandomColor() {
+        // Tạo các giá trị RGB từ 100 đến 255 để đảm bảo màu sáng hơn
+        const r = Math.floor(Math.random() * 156) + 100; // 100-255
+        const g = Math.floor(Math.random() * 156) + 100; // 100-255
+        const b = Math.floor(Math.random() * 156) + 100; // 100-255
+        return `rgb(${r}, ${g}, ${b})`; // Trả về chuỗi màu RGB
+    }
+
+    // --- Gán màu cho datasets ---
+    datasets30d.forEach(ds => {
+        const color = getRandomColor();
+        ds.borderColor = color;
+        ds.backgroundColor = color.replace('rgb', 'rgba').replace(')', ', 0.3)'); // Tăng độ trong suốt lên 30%
+        ds.borderWidth = 2;
+        ds.tension = 0.1;
+        ds.pointRadius = 1;
+    });
+    datasetsYearly.forEach(ds => {
+        const color = getRandomColor();
+        ds.borderColor = color; // Màu đường viền
+        ds.backgroundColor = color.replace('rgb', 'rgba').replace(')', ', 0.3)'); // Tăng độ trong suốt lên 30%
+        ds.borderWidth = 2;
+        ds.tension = 0.1;
+        ds.pointRadius = 3;
+    });
+
+    // --- Vẽ biểu đồ 30 ngày ---
+    const ctx30d = document.getElementById('compareChart30d').getContext('2d');
+    new Chart(ctx30d, {
+      type: 'line',
+      data: {
+        labels: labels30d,
+        datasets: datasets30d
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        interaction: { mode: 'index', intersect: false },
+        plugins: {
+          tooltip: { position: 'nearest' },
+          legend: { position: 'top' }
+        },
+        scales: {
+          x: {
+            type: 'time',
+            time: {
+              unit: 'day',
+              tooltipFormat: 'DD',
+              displayFormats: { day: 'dd MMM' }
+            },
+            title: { display: true, text: 'Ngày' }
+          },
+          y: {
+            title: { display: true, text: 'Giá đóng cửa (USD)' }
+          }
+        }
+      }
+    });
+
+    // --- Vẽ biểu đồ theo năm ---
+    const ctxYearly = document.getElementById('compareChartYearly').getContext('2d');
+    new Chart(ctxYearly, {
+      type: 'line',
+      data: {
+        labels: labelsYearly,
+        datasets: datasetsYearly
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        interaction: { mode: 'index', intersect: false },
+        plugins: {
+          tooltip: { position: 'nearest' },
+          legend: { position: 'top' }
+        },
+        scales: {
+          x: {
+            title: { display: true, text: 'Năm' }
+          },
+          y: {
+            title: { display: true, text: 'Giá đóng cửa cuối năm (USD)' }
+          }
+        }
+      }
+    });
+  </script>
+{% endblock %}

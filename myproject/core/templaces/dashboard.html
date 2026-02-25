@@ -1,0 +1,301 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Dashboard - Market Overview{% endblock %}
+
+{% block style %}
+<style>
+    .dashboard-card {
+        background: white;
+        border-radius: 12px;
+        padding: 24px;
+        box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        margin-bottom: 24px;
+        transition: transform 0.2s;
+    }
+    
+    .dashboard-card:hover {
+        transform: translateY(-4px);
+        box-shadow: 0 4px 16px rgba(0,0,0,0.15);
+    }
+    
+    .stat-box {
+        text-align: center;
+        padding: 20px;
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        border-radius: 10px;
+        color: white;
+        margin-bottom: 20px;
+    }
+    
+    .stat-box h3 {
+        margin: 0;
+        font-size: 2.5rem;
+        font-weight: bold;
+    }
+    
+    .stat-box p {
+        margin: 5px 0 0 0;
+        font-size: 0.9rem;
+        opacity: 0.9;
+    }
+    
+    .stock-item {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 15px;
+        border-bottom: 1px solid #eee;
+        transition: background 0.2s;
+    }
+    
+    .stock-item:hover {
+        background: #f8f9fa;
+    }
+    
+    .stock-item:last-child {
+        border-bottom: none;
+    }
+    
+    .stock-symbol {
+        font-weight: bold;
+        font-size: 1.1rem;
+        color: #333;
+    }
+    
+    .stock-price {
+        font-size: 1rem;
+        color: #666;
+    }
+    
+    .stock-change {
+        font-weight: bold;
+        font-size: 1.1rem;
+        padding: 5px 12px;
+        border-radius: 6px;
+    }
+    
+    .positive {
+        color: #10b981;
+        background: #d1fae5;
+    }
+    
+    .negative {
+        color: #ef4444;
+        background: #fee2e2;
+    }
+    
+    .heatmap-container {
+        overflow-x: auto;
+    }
+    
+    .heatmap-grid {
+        display: grid;
+        grid-template-columns: repeat(5, 1fr);
+        gap: 10px;
+        padding: 10px;
+    }
+    
+    .heatmap-cell {
+        padding: 20px;
+        border-radius: 8px;
+        text-align: center;
+        color: white;
+        font-weight: bold;
+        transition: transform 0.2s;
+    }
+    
+    .heatmap-cell:hover {
+        transform: scale(1.05);
+        cursor: pointer;
+    }
+    
+    .header-section {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+        padding: 30px;
+        border-radius: 12px;
+        margin-bottom: 30px;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <!-- Header Section -->
+    <div class="header-section">
+        <h1 class="display-4"><i class="bi bi-speedometer2"></i> Bảng Điều Khiển Thị Trường</h1>
+        <p class="lead mb-0">Tổng quan hiệu suất của 20 cổ phiếu hàng đầu theo thời gian thực</p>
+    </div>
+
+    <!-- Market Summary Stats -->
+    <div class="row mb-4">
+        <div class="col-md-3">
+            <div class="stat-box" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);">
+                <h3>{{ market_summary.total_stocks }}</h3>
+                <p>Tổng số cổ phiếu</p>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="stat-box" style="background: linear-gradient(135deg, #10b981 0%, #059669 100%);">
+                <h3>{{ market_summary.gainers_count }}</h3>
+                <p>Cổ phiếu tăng giá</p>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="stat-box" style="background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);">
+                <h3>{{ market_summary.losers_count }}</h3>
+                <p>Cổ phiếu giảm giá</p>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="stat-box" style="background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);">
+                <h3>{{ market_summary.avg_change }}%</h3>
+                <p>Thay đổi trung bình</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Top Gainers and Losers -->
+    <div class="row mb-4">
+        <div class="col-md-6">
+            <div class="dashboard-card">
+                <h4 class="mb-3"><i class="bi bi-arrow-up-circle text-success"></i> Top 5 Tăng Mạnh Nhất</h4>
+                <div class="alert alert-light">
+                    <small><strong>💡 Giải thích:</strong> Các cổ phiếu có % tăng giá cao nhất so với phiên trước.</small>
+                </div>
+                {% for stock in top_gainers %}
+                <div class="stock-item">
+                    <div>
+                        <div class="stock-symbol">{{ stock.symbol }}</div>
+                        <div class="stock-price">${{ stock.current_price }}</div>
+                    </div>
+                    <div class="stock-change positive">
+                        +{{ stock.change_percent }}%
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+        
+        <div class="col-md-6">
+            <div class="dashboard-card">
+                <h4 class="mb-3"><i class="bi bi-arrow-down-circle text-danger"></i> Top 5 Giảm Mạnh Nhất</h4>
+                <div class="alert alert-light">
+                    <small><strong>💡 Giải thích:</strong> Các cổ phiếu có % giảm giá cao nhất so với phiên trước.</small>
+                </div>
+                {% for stock in top_losers %}
+                <div class="stock-item">
+                    <div>
+                        <div class="stock-symbol">{{ stock.symbol }}</div>
+                        <div class="stock-price">${{ stock.current_price }}</div>
+                    </div>
+                    <div class="stock-change negative">
+                        {{ stock.change_percent }}%
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Heat Map -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="dashboard-card">
+                <h4 class="mb-3"><i class="bi bi-grid-3x3-gap"></i> Bản Đồ Nhiệt Thị Trường (Heat Map)</h4>
+                <div class="alert alert-light">
+                    <small><strong>📖 Cách đọc:</strong> Mỗi ô là 1 cổ phiếu. Màu sắc thể hiện % thay đổi giá:<br>
+                    - <span class="text-success"><strong>Xanh lá đậm</strong></span> = Tăng giá mạnh (>2%)<br>
+                    - <span class="text-success">Xanh lá nhạt</span> = Tăng nhẹ (0-2%)<br>
+                    - <span class="text-danger">Đỏ nhạt</span> = Giảm nhẹ (0 đến -2%)<br>
+                    - <span class="text-danger"><strong>Đỏ đậm</strong></span> = Giảm mạnh (<-2%)<br>
+                    <em>Click vào ô để xem chi tiết biểu đồ.</em>
+                    </small>
+                </div>
+                <div class="heatmap-container">
+                    <div class="heatmap-grid">
+                        {% for stock in all_stocks %}
+                        <div class="heatmap-cell" 
+                             style="background-color: {{ stock.bg_color }};"
+                             onclick="window.location.href='{% url 'chart_view' symbol=stock.symbol %}'">
+                            <div style="font-size: 1.2rem;">{{ stock.symbol }}</div>
+                            <div style="font-size: 0.9rem; margin-top: 5px;">{{ stock.change_percent }}%</div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- All Stocks Table -->
+    <div class="row">
+        <div class="col-12">
+            <div class="dashboard-card">
+                <h4 class="mb-3"><i class="bi bi-table"></i> Tổng Quan Tất Cả Cổ Phiếu</h4>
+                <div class="alert alert-light">
+                    <small><strong>📖 Cách đọc bảng:</strong><br>
+                    - <strong>Symbol</strong>: Mã cổ phiếu (VD: AAPL = Apple)<br>
+                    - <strong>Giá hiện tại</strong>: Giá mới nhất từ thị trường<br>
+                    - <strong>Giá trước đó</strong>: Giá phiên giao dịch trước<br>
+                    - <strong>Thay đổi ($)</strong>: Chênh lệch giá tính bằng USD<br>
+                    - <strong>Thay đổi (%)</strong>: % tăng/giảm so với phiên trước<br>
+                    - <strong>Hành động</strong>: Xem chi tiết biểu đồ kỹ thuật
+                    </small>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Mã CP</th>
+                                <th>Giá hiện tại</th>
+                                <th>Giá trước đó</th>
+                                <th>Thay đổi ($)</th>
+                                <th>Thay đổi (%)</th>
+                                <th>Hành động</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for stock in all_stocks %}
+                            <tr>
+                                <td><strong>{{ stock.symbol }}</strong></td>
+                                <td>${{ stock.current_price }}</td>
+                                <td>${{ stock.previous_price }}</td>
+                                <td class="{% if stock.change > 0 %}text-success{% else %}text-danger{% endif %}">
+                                    {{ stock.change }}
+                                </td>
+                                <td>
+                                    <span class="stock-change {% if stock.change_percent > 0 %}positive{% else %}negative{% endif %}">
+                                        {{ stock.change_percent }}%
+                                    </span>
+                                </td>
+                                <td>
+                                    <a href="{% url 'chart_view' symbol=stock.symbol %}" class="btn btn-sm btn-primary">
+                                        <i class="bi bi-graph-up"></i> Xem Biểu Đồ
+                                    </a>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Volume Info -->
+    <div class="row mt-4">
+        <div class="col-12">
+            <div class="dashboard-card text-center">
+                <h5><i class="bi bi-activity"></i> Tổng Khối Lượng Giao Dịch (24h)</h5>
+                <div class="alert alert-light d-inline-block">
+                    <small><strong>💡 Giải thích:</strong> Tổng số cổ phiếu được mua/bán trong 24 giờ qua của tất cả 20 mã. 
+                    Khối lượng cao = thị trường sôi động.</small>
+                </div>
+                <h2 class="text-primary mt-2">{{ market_summary.total_volume }}</h2>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
